@@ -834,6 +834,67 @@ digraph solaris_driver_models {
 
 **Exercice de lecture.** Comparer dev_ops du ramdisk avec un pilote réseau e1000g ; identifier bus_ops du nexus et les opérations STREAMS.
 
+
+### Inventaire des sources des pilotes x86 (i86pc et Intel)
+
+Il faut distinguer trois arbres : [uts/i86pc/io](usr/src/uts/i86pc/io) contient les pilotes et services propres au PC ; [uts/intel/io](usr/src/uts/intel/io) contient les implémentations Intel partagées ; [uts/common/io](usr/src/uts/common/io) contient de nombreux pilotes portables qui sont aussi construits pour x86. Les répertoires [uts/intel](usr/src/uts/intel) et [uts/i86pc](usr/src/uts/i86pc) contiennent en outre les Makefiles des modules. Par exemple intel/e1000g ne contient que le Makefile, le code C est dans common/io/e1000g.
+
+| Famille | Sources d'implémentation | Point de lecture |
+|---|---|---|
+| Nexus racine x86 | [rootnex.c](usr/src/uts/i86pc/io/rootnex.c) | Mapping, DMA, interruptions et bus_ops |
+| PCI / PCI Express | [i86pc/io/pci](usr/src/uts/i86pc/io/pci), [i86pc/io/pciex](usr/src/uts/i86pc/io/pciex), [intel/io/pci](usr/src/uts/intel/io/pci), [common/io/pciex](usr/src/uts/common/io/pciex) | Énumération, configuration, ponts, hotplug |
+| APIC / plateforme | [pcplusmp](usr/src/uts/i86pc/io/pcplusmp), [psm](usr/src/uts/i86pc/io/psm), [intr.c](usr/src/uts/i86pc/os/intr.c) | Interruptions et routage |
+| ACPI | [acpi](usr/src/uts/i86pc/io/acpi), [acpi_drv](usr/src/uts/i86pc/io/acpi_drv), [acpica](usr/src/uts/intel/io/acpica) | Firmware, configuration et ressources |
+| IOMMU Intel / AMD | [intel_iommu.c](usr/src/uts/i86pc/io/intel_iommu.c), [dmar_acpi.c](usr/src/uts/i86pc/io/dmar_acpi.c), [amd_iommu](usr/src/uts/i86pc/io/amd_iommu), [iommulib.c](usr/src/uts/intel/io/iommulib.c) | Traduction et isolation DMA |
+| Ethernet Intel | [e1000g](usr/src/uts/common/io/e1000g), [igb](usr/src/uts/common/io/igb), [ixgbe](usr/src/uts/common/io/ixgbe) | MAC, RX/TX, rings, DMA |
+| Ethernet autres | [bge](usr/src/uts/common/io/bge), [rge](usr/src/uts/common/io/rge), [nge](usr/src/uts/common/io/nge), [dnet](usr/src/uts/intel/io/dnet), [amd8111s](usr/src/uts/intel/io/amd8111s) | Drivers physiques et PHY |
+| Wi-Fi | [iwh](usr/src/uts/common/io/iwh), [iwk](usr/src/uts/common/io/iwk), [ath](usr/src/uts/common/io/ath), [net80211](usr/src/uts/common/io/net80211) | Pilotes radio et couche 802.11 |
+| SATA | [ahci](usr/src/uts/common/io/sata/adapters/ahci), [nv_sata](usr/src/uts/common/io/sata/adapters/nv_sata), [si3124](usr/src/uts/common/io/sata/adapters/si3124) | HBA SATA, commandes et interruptions |
+| SCSI/SAS | [mpt_sas](usr/src/uts/common/io/scsi/adapters/mpt_sas), [pmcs](usr/src/uts/common/io/scsi/adapters/pmcs), [sd.c](usr/src/uts/common/io/scsi/targets/sd.c), [intel/io/scsi](usr/src/uts/intel/io/scsi) | Transport HBA, cibles disque |
+| Disques et RAID virtuels | [ramdisk.c](usr/src/uts/common/io/ramdisk.c), [lofi.c](usr/src/uts/common/io/lofi.c), [lvm](usr/src/uts/common/io/lvm), [zvol.c](usr/src/uts/common/fs/zfs/zvol.c) | Périphériques bloc logiques |
+| USB | [hcd](usr/src/uts/common/io/usb/hcd), [usba](usr/src/uts/common/io/usb/usba), [clients](usr/src/uts/common/io/usb/clients) | Hôtes USB, bus et périphériques |
+| Graphique | [drm](usr/src/uts/intel/io/drm), [vgatext](usr/src/uts/intel/io/vgatext), [agpgart](usr/src/uts/intel/io/agpgart) | Affichage et gestion graphique |
+| Audio | [audio/drv](usr/src/uts/common/io/audio/drv), [audio/impl](usr/src/uts/common/io/audio/impl) | Pilotes et couche audio |
+| Clavier / souris / série | [i8042.c](usr/src/uts/common/io/i8042.c), [kb8042](usr/src/uts/common/io/kb8042), [mouse8042.c](usr/src/uts/common/io/mouse8042.c), [asy.c](usr/src/uts/common/io/asy.c) | Contrôleurs et entrées traditionnelles |
+
+Ce tableau est un inventaire thématique, non une liste de compatibilité matérielle garantie. La présence d'un Makefile ne prouve pas qu'un binaire est construit dans toutes les configurations, ni que le périphérique est supporté sur un matériel contemporain.
+
+### De DDI au matériel x86 : rootnex
+
+Dans [rootnex.c](usr/src/uts/i86pc/io/rootnex.c#L242), la table bus_ops contient notamment rootnex_map, rootnex_dma_allochdl, rootnex_dma_bindhdl, rootnex_dma_unbindhdl, rootnex_dma_sync et rootnex_intr_ops. Le nexus fournit ainsi les opérations que le leaf driver invoque par DDI, éventuellement à travers d'autres nexus PCI.
+
+```text
+pilote leaf
+├── ddi_regs_map_setup
+│   └── ddi_map
+│       └── bus_map du nexus [indirect, selon hiérarchie]
+│           └── rootnex_map [indirect]
+├── allocation / bind DMA [interface DDI]
+│   └── bus_ops du nexus [indirect]
+│       ├── rootnex_dma_allochdl
+│       ├── rootnex_dma_bindhdl
+│       └── rootnex_dma_sync
+└── demande d'interruption [interface DDI]
+    └── rootnex_intr_ops [indirect, selon hiérarchie]
+```
+
+Repères : [rootnex_attach:431](usr/src/uts/i86pc/io/rootnex.c#L431), [rootnex_map:796](usr/src/uts/i86pc/io/rootnex.c#L796), [rootnex_intr_ops:1361](usr/src/uts/i86pc/io/rootnex.c#L1361), [rootnex_dma_allochdl:1745](usr/src/uts/i86pc/io/rootnex.c#L1745). Ces relations décrivent des contrats de dispatch, pas un appel direct de chaque driver au rootnex.
+
+### Retrouver la construction d'un pilote x86
+
+1. Ouvrir le Makefile de module, par exemple [intel/e1000g/Makefile](usr/src/uts/intel/e1000g/Makefile). Les champs MODULE, OBJECTS, ROOTMODULE, CONF_SRCDIR et les includes définissent le nom, les objets, la cible et les sources de configuration.
+2. Suivre la variable E1000G_OBJS dans les Makefiles.files et Makefiles.rules. Le fichier [i86pc/Makefile.files](usr/src/uts/i86pc/Makefile.files) déclare notamment ROOTNEX_OBJS (rootnex.o, iommu_rscs.o, dmar_acpi.o, intel_iommu.o).
+3. Rechercher dev_ops, cb_ops et bus_ops, puis le couple _init/_fini et le callback attach. Comparer les fichiers .conf, [driver_aliases](usr/src/uts/intel/os/driver_aliases) et [name_to_major](usr/src/uts/intel/os/name_to_major).
+4. Pour une instance réelle dans une VM historique, consulter prtconf -D et modinfo ; associer le nom de module à ses fichiers C et à ses identifiants de périphérique.
+
+```bash
+cd usr/src/uts
+find i86pc/io intel/io common/io -type f -name '*.c'
+rg -n 'E1000G_OBJS|IGB_OBJS|IXGBE_OBJS|ROOTNEX_OBJS' -g 'Makefile*' .
+rg -n 'rootnex_(map|dma_bindhdl|intr_ops)' i86pc/io/rootnex.c
+rg -n 'struct (dev_ops|cb_ops|bus_ops)' i86pc/io intel/io common/io
+```
+
 ---
 
 <a id="13-events"></a>
@@ -1125,6 +1186,136 @@ digraph solaris_network_port {
 
 **Exercice de lecture.** Suivre so_socket (falloc/setf), puis so_sendmsg, tcp_output et la file de réception so_recvmsg. Identifier dans un pilote le callback MAC RX et la gestion des descripteurs.
 
+
+### Carte des sources de la pile réseau
+
+Le dépôt fournit la pile elle-même, et pas seulement l'interface d'I/O du noyau. Les répertoires ci-dessous constituent une carte de lecture de bas en haut. Les chemins sont relatifs à la racine du dépôt.
+
+| Couche | Sources | Rôle |
+|---|---|---|
+| Appels système socket | [socksyscalls.c](usr/src/uts/common/fs/sockfs/socksyscalls.c) | Création, envoi, réception, acceptation, ABI utilisateur |
+| Socket natif et TPI | [sockcommon_sops.c](usr/src/uts/common/fs/sockfs/sockcommon_sops.c), [socktpi.c](usr/src/uts/common/fs/sockfs/socktpi.c), [sockcommon.h](usr/src/uts/common/fs/sockfs/sockcommon.h) | Opérations socket, files, compatibilité STREAMS |
+| TCP | [tcp.c](usr/src/uts/common/inet/tcp/tcp.c), [tcp_fusion.c](usr/src/uts/common/inet/tcp/tcp_fusion.c), [tcp_sack.c](usr/src/uts/common/inet/tcp/tcp_sack.c), [tcp_impl.h](usr/src/uts/common/inet/tcp_impl.h) | Connexions, fenêtres, ACK, retransmissions, SACK |
+| UDP | [udp.c](usr/src/uts/common/inet/udp/udp.c), [udp_impl.h](usr/src/uts/common/inet/udp_impl.h) | Datagrammes, démultiplexage, émission |
+| IP v4/v6 | [ip_input.c](usr/src/uts/common/inet/ip/ip_input.c), [ip_output.c](usr/src/uts/common/inet/ip/ip_output.c), [ip6_input.c](usr/src/uts/common/inet/ip/ip6_input.c), [ip6_output.c](usr/src/uts/common/inet/ip/ip6_output.c) | Entrée, routage, livraison locale, émission |
+| Adresses et routes | [ip_ire.c](usr/src/uts/common/inet/ip/ip_ire.c), [ip_if.c](usr/src/uts/common/inet/ip/ip_if.c), [ip_arp.c](usr/src/uts/common/inet/ip/ip_arp.c), [ip_ndp.c](usr/src/uts/common/inet/ip/ip_ndp.c) | Entrées de routage, interfaces, voisins IPv4/IPv6 |
+| Classification et sérialisation | [ipclassifier.c](usr/src/uts/common/inet/ip/ipclassifier.c), [squeue.c](usr/src/uts/common/inet/squeue.c) | Recherche des connexions, exécution ordonnée |
+| Filtrage et sécurité | [ipsecah.c](usr/src/uts/common/inet/ip/ipsecah.c), [ipsecesp.c](usr/src/uts/common/inet/ip/ipsecesp.c), [sadb.c](usr/src/uts/common/inet/ip/sadb.c), [ipf](usr/src/uts/common/inet/ipf) | IPsec, politiques et filtrage |
+| Data-link | [dls_link.c](usr/src/uts/common/io/dls/dls_link.c), [dld_drv.c](usr/src/uts/common/io/dld/dld_drv.c), [dld_str.c](usr/src/uts/common/io/dld/dld_str.c) | Services de liaison, périphériques et STREAMS |
+| MAC | [mac_provider.c](usr/src/uts/common/io/mac/mac_provider.c), [mac_client.c](usr/src/uts/common/io/mac/mac_client.c), [mac_sched.c](usr/src/uts/common/io/mac/mac_sched.c), [mac_soft_ring.c](usr/src/uts/common/io/mac/mac_soft_ring.c), [mac_flow.c](usr/src/uts/common/io/mac/mac_flow.c) | Fournisseurs, clients, classification, rings et files |
+| Pilotes Ethernet | [e1000g](usr/src/uts/common/io/e1000g), [igb](usr/src/uts/common/io/igb), [ixgbe](usr/src/uts/common/io/ixgbe) | Descripteurs matériels, DMA, interruptions, offloads |
+| Réseaux virtuels | [vnic](usr/src/uts/common/io/vnic), [aggr](usr/src/uts/common/io/aggr), [bridge.c](usr/src/uts/common/io/bridge.c), [simnet](usr/src/uts/common/io/simnet) | Interfaces virtuelles, agrégation, ponts, simulation |
+
+Le tableau décrit des responsabilités et non une chaîne unique obligatoire. Le fast path, le loopback, les sockets natifs, STREAMS, le polling et les offloads peuvent contourner certaines couches.
+
+### Lecture C — émission et réception socket
+
+Dans [socksyscalls.c:1153](usr/src/uts/common/fs/sockfs/socksyscalls.c#L1153), send prépare un iovec et un uio avec UIO_USERSPACE, puis délègue à sendit. recv (ligne 879) fait de même vers recvit. sendit (ligne 1066) et recvit (ligne 760) résolvent le descripteur par getsonode, récupèrent le file_t et utilisent les opérations de socket appropriées. Le résidu uio permet de calculer le nombre d'octets réellement transférés ; releasef termine l'usage transitoire du descripteur.
+
+```text
+send / sendmsg
+└── sendit
+    ├── getsonode
+    ├── opération send du socket [indirect]
+    │   └── so_sendmsg [selon le type de socket]
+    └── releasef
+recv / recvmsg
+└── recvit
+    ├── getsonode
+    ├── opération recv du socket [indirect]
+    │   └── so_recvmsg [selon le type de socket]
+    └── releasef
+```
+
+[so_sendmsg](usr/src/uts/common/fs/sockfs/sockcommon_sops.c#L390) peut appeler so_snd_wait_qnotfull. [so_recvmsg](usr/src/uts/common/fs/sockfs/sockcommon_sops.c#L1396) utilise so_lock_read_intr et so_dequeue_msg. Un envoi qui rend la main n'est pas nécessairement arrivé au pair ; une réception TCP restitue un flux d'octets et non les frontières des segments.
+
+### Lecture C — TCP, UDP et IP
+
+- [tcp_output:13907](usr/src/uts/common/inet/tcp/tcp.c#L13907) : chemins tcp_fuse_output, tcp_wput_data et tcp_send_data. Lire les branches de congestion et de flow control avant de suivre la sortie IP.
+- [tcp_input_data:9805](usr/src/uts/common/inet/tcp/tcp.c#L9805) : traitement d'entrée TCP, options, fenêtre, ACK, état de connexion. Comparer les chemins avec tcp_fusion.c (communications locales) et tcp_sack.c.
+- [udp_input:2388](usr/src/uts/common/inet/udp/udp.c#L2388) : réception, distinction IPv4/IPv6 et udp_ulp_recv. [udp_wput:3805](usr/src/uts/common/inet/udp/udp.c#L3805) : variantes connectée, destination mémorisée et nouvelle destination.
+- [ip_input:159](usr/src/uts/common/inet/ip/ip_input.c#L159) appelle ip_input_common_v4 ; [ip_fanout_v4:2299](usr/src/uts/common/inet/ip/ip_input.c#L2299) est une étape de distribution à lire avec ipclassifier.c.
+- [ip_output_simple:763](usr/src/uts/common/inet/ip/ip_output.c#L763) sélectionne ip_output_simple_v4 ou ip_output_simple_v6. Les routes, voisins et attributs de transmission conditionnent la livraison effective.
+
+### Lecture C — pilote Intel e1000g, du ring matériel au MAC
+
+| Fichier | Symboles et responsabilités |
+|---|---|
+| [e1000g_main.c](usr/src/uts/common/io/e1000g/e1000g_main.c) | e1000g_attach, e1000g_register_mac, e1000g_intr, e1000g_intr_work |
+| [e1000g_rx.c](usr/src/uts/common/io/e1000g/e1000g_rx.c) | e1000g_receive, gestion des buffers RX |
+| [e1000g_tx.c](usr/src/uts/common/io/e1000g/e1000g_tx.c) | e1000g_m_tx, e1000g_send, e1000g_recycle |
+| [e1000g_alloc.c](usr/src/uts/common/io/e1000g/e1000g_alloc.c) | Allocation des ressources DMA |
+| [e1000g_sw.h](usr/src/uts/common/io/e1000g/e1000g_sw.h) | Structures privées du pilote |
+| [e1000_hw.h](usr/src/uts/common/io/e1000g/e1000_hw.h), [e1000_regs.h](usr/src/uts/common/io/e1000g/e1000_regs.h) | Interface matérielle, registres et définitions |
+| [e1000g.conf](usr/src/uts/common/io/e1000g/e1000g.conf), [Makefile x86](usr/src/uts/intel/e1000g/Makefile) | Configuration et construction du module |
+
+Arborescence d'appels directs repérés (sous-ensemble) :
+
+```text
+e1000g_attach
+├── e1000g_identify_hardware
+├── e1000g_regs_map
+├── e1000g_add_intrs
+├── e1000g_init
+├── e1000g_register_mac
+│   ├── mac_alloc
+│   ├── mac_register
+│   └── mac_free
+└── e1000g_enable_intrs
+
+e1000g_intr
+└── e1000g_intr_work
+    ├── e1000g_receive
+    │   ├── ddi_dma_sync
+    │   ├── e1000g_get_buf
+    │   └── allocb
+    ├── mac_rx_ring
+    │   └── mac_rx
+    │       └── mac_rx_common
+    ├── e1000g_recycle
+    ├── mac_tx_update
+    └── mac_link_update
+
+e1000g_m_tx
+└── e1000g_send
+    ├── e1000g_recycle
+    ├── e1000g_tx_copy
+    ├── e1000g_tx_bind
+    ├── e1000g_fill_tx_ring
+    └── mac_tx_update
+```
+
+Points de départ vérifiés : [attach:395](usr/src/uts/common/io/e1000g/e1000g_main.c#L395), [register_mac:592](usr/src/uts/common/io/e1000g/e1000g_main.c#L592), [intr:2124](usr/src/uts/common/io/e1000g/e1000g_main.c#L2124), [intr_work:2161](usr/src/uts/common/io/e1000g/e1000g_main.c#L2161), [receive:403](usr/src/uts/common/io/e1000g/e1000g_rx.c#L403), [m_tx:115](usr/src/uts/common/io/e1000g/e1000g_tx.c#L115), [send:154](usr/src/uts/common/io/e1000g/e1000g_tx.c#L154), [mac_rx_ring:610](usr/src/uts/common/io/mac/mac_provider.c#L610). Les branches ne sont pas toutes exécutées lors de chaque interruption ; mac_rx peut passer par un bridge. La réception peut aussi emprunter un chemin poll.
+
+**RX :** le périphérique écrit les buffers DMA et les descripteurs du ring ; le driver synchronise les accès, récupère les messages et remet une chaîne de mblk au MAC. La classification et la livraison IP/socket peuvent être différées. **TX :** le MAC appelle le callback de transmission du pilote ; celui-ci copie ou mappe les données, remplit le ring et recycle les descripteurs terminés. Si le ring est saturé, le contrat MAC permet de renvoyer les messages non acceptés et de notifier la reprise. Ne pas traiter une indication de libération de ring comme un ACK TCP.
+
+### Comparer les pilotes Intel igb et ixgbe
+
+| Pilote | Attachement et interruptions | RX/TX | Build |
+|---|---|---|---|
+| igb | [igb_main.c](usr/src/uts/common/io/igb/igb_main.c#L323) | [igb_rx.c](usr/src/uts/common/io/igb/igb_rx.c), [igb_tx.c](usr/src/uts/common/io/igb/igb_tx.c) | [Makefile](usr/src/uts/intel/igb/Makefile) |
+| ixgbe | [ixgbe_main.c](usr/src/uts/common/io/ixgbe/ixgbe_main.c#L326) | [ixgbe_rx.c](usr/src/uts/common/io/ixgbe/ixgbe_rx.c), [ixgbe_tx.c](usr/src/uts/common/io/ixgbe/ixgbe_tx.c) | [Makefile](usr/src/uts/intel/ixgbe/Makefile) |
+
+igb_attach initialise notamment les interruptions, les rings, les DMA et l'enregistrement MAC. [igb_intr_rx_work](usr/src/uts/common/io/igb/igb_main.c#L3739) appelle igb_rx puis mac_rx_ring. [ixgbe_intr_rx_work](usr/src/uts/common/io/ixgbe/ixgbe_main.c#L3181) appelle ixgbe_ring_rx puis mac_rx_ring ; ixgbe_attach mappe aussi les rings aux vecteurs d'interruption. Les fonctions TX work notifient mac_tx_ring_update. Ces différences sont utiles pour comprendre MSI-X et les files multiples, sans présumer du nombre de rings effectivement configuré.
+
+### Scénario de lecture : serveur TCP asynchrone
+
+1. Un serveur crée un socket, écoute et associe les descripteurs à un event port.
+2. La carte reçoit une trame : ring RX → e1000g_receive → mac_rx_ring.
+3. Le chemin MAC/IP/TCP (callbacks et classification dépendants du flux) livre les octets au socket.
+4. Si le socket devient lisible, le chemin de notification poll/port réveille le serveur. Il lit jusqu'à EAGAIN et réassocie le FD quand le contrat le demande.
+5. Le serveur émet sa réponse. Le ring TX peut appliquer une contre-pression ; la progression des descripteurs et la progression TCP sont des événements différents.
+
+Pour naviguer dans les sources : 
+
+```bash
+cd usr/src/uts
+rg -n 'sendit\(|recvit\(|getsonode\(' common/fs/sockfs
+rg -n 'tcp_input_data|tcp_output|udp_input|ip_input_common_v4' common/inet
+rg -n 'mac_rx_ring|mac_tx_ring_update|mac_register\(' common/io
+rg -n 'e1000g_intr_work|e1000g_receive|e1000g_fill_tx_ring' common/io/e1000g
+```
+
 ---
 
 <a id="18-storage"></a>
@@ -1263,7 +1454,7 @@ zio_nowait
             └── sdstrategy [indirect]
                 ├── ddi_xbuf_qstrategy
                 └── biodone
-                    └── vdev_disk_io_done [indirect]
+                    └── vdev_disk_io_intr [indirect]
                         └── fin de ZIO [concept / à vérifier]
                             └── attente zio_wait [asynchrone]
 zio_wait
@@ -1293,8 +1484,8 @@ digraph solaris_storage_completion {
   "sdstrategy" -> "ddi_xbuf_qstrategy";
   "IRQ" -> "sdintr" [style=dashed, color="#2563EB", label="indirect"];
   "sdstrategy" -> "biodone";
-  "biodone" -> "vdev_disk_io_done" [style=dashed, color="#2563EB", label="indirect"];
-  "vdev_disk_io_done" -> "fin de ZIO" [style=dotted, color="#64748B", label="concept / à vérifier"];
+  "biodone" -> "vdev_disk_io_intr" [style=dashed, color="#2563EB", label="indirect"];
+  "vdev_disk_io_intr" -> "fin de ZIO" [style=dotted, color="#64748B", label="concept / à vérifier"];
   "fin de ZIO" -> "attente zio_wait" [style=dashed, color="#B45309", label="asynchrone"];
 }
 ```

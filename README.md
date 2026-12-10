@@ -10,6 +10,11 @@ Archive historique des sources OpenSolaris, avec un guide de lecture du noyau en
 
 Le format reprend celui du [Windows Research Kernel](https://github.com/gcourchinoux/Windows-Research-Kernel-WRK-/blob/master/WINDOWS_NT_ARCHITECTURE.md), mais les mécanismes sont ceux de ce dépôt, et non de Windows NT. Le guide privilégie le code commun et i86pc/amd64. Il s'agit d'une lecture statique représentative, non d'une preuve de compilation ou de couverture exhaustive.
 
+## Lecture ciblée : réseau et pilotes x86
+
+- [Pile réseau : sockets, TCP/IP, MAC, pilotes Intel e1000g / igb / ixgbe](OPENSOLARIS_ARCHITECTURE.md#17-network).
+- [Inventaire des sources pilotes x86 : PCI, ACPI, DMA, stockage, USB, graphique, réseau](OPENSOLARIS_ARCHITECTURE.md#12-driver-models).
+
 ## Organisation des sources
 
 | Répertoire | Contenu |
