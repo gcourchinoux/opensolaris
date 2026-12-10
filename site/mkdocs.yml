@@ -1,0 +1,82 @@
+site_name: OpenSolaris Internals — SunOS
+site_description: Guide francophone de l'architecture du noyau OpenSolaris, du C à l'assembleur.
+site_url: https://gcourchinoux.github.io/opensolaris/
+repo_url: https://github.com/gcourchinoux/opensolaris
+repo_name: gcourchinoux/opensolaris
+docs_dir: generated/docs
+site_dir: build
+strict: true
+copyright: 'Site personnel : <a href="https://courchinoux.org">courchinoux.org</a>'
+extra:
+  alternate:
+    - name: Français
+      link: /opensolaris/
+      lang: fr
+    - name: English
+      link: /opensolaris/en/
+      lang: en
+theme:
+  name: material
+  language: fr
+  font: false
+  features:
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+  palette:
+    - scheme: default
+      primary: indigo
+      accent: blue
+      toggle:
+        icon: material/weather-night
+        name: Mode sombre
+    - scheme: slate
+      primary: indigo
+      accent: light blue
+      toggle:
+        icon: material/weather-sunny
+        name: Mode clair
+plugins:
+  - search:
+      lang: fr
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+extra_css:
+  - assets/stylesheets/extra.css
+nav:
+  - Accueil: index.md
+  - Fondations:
+      - Descripteurs et vnodes: chapters/01-object-manager.md
+      - Boot Process: chapters/02-boot.md
+      - HAL - HAT, PSM et DDI: chapters/16-hal.md
+      - Memory Manager: chapters/03-memory.md
+      - Scheduler: chapters/04-scheduler.md
+      - SMP - multiprocesseur: chapters/19-smp.md
+      - Memory Map - physique et virtuel: chapters/20-memory-map.md
+      - Syscall: chapters/05-syscall.md
+      - Sécurité - credentials et privilèges: chapters/06-security.md
+  - Pilotes et entrées-sorties:
+      - Driver Management: chapters/07-driver-management.md
+      - I/O Manager: chapters/08-io.md
+      - Cache Manager - VM et ARC: chapters/09-cache.md
+      - Mutex: chapters/10-mutex.md
+      - Interruptions: chapters/11-interruptions.md
+      - Driver Models - DDI/DKI: chapters/12-driver-models.md
+      - Réseau - sockets, TCP/IP et MAC: chapters/17-network.md
+      - Stockage - disques, partitions et volumes: chapters/18-storage.md
+  - Événements:
+      - Événements - CV, poll et ports: chapters/13-events.md
+      - "Scénario : IRQ, I/O et réveil": chapters/14-transversal.md
+  - Mais si Gaspard ?: chapters/21-mais-si-gaspard.md
+  - Outils et parcours de lecture: chapters/15-outils.md

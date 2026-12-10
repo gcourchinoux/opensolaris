@@ -1,0 +1,89 @@
+name: Deploy OpenSolaris documentation
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'OPENSOLARIS_ARCHITECTURE.md'
+      - 'site/**'
+      - '.github/workflows/docs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            site/requirements.txt
+            site/requirements-en.txt
+      - name: Install Graphviz
+        run: sudo apt-get update && sudo apt-get install -y graphviz
+      - name: Install Python dependencies
+        run: python -m pip install -r site/requirements.txt
+      - name: Generate chapters and SVG diagrams
+        run: python site/prepare.py
+      - name: Build MkDocs
+        run: python -m mkdocs build --strict --config-file site/mkdocs.yml
+      - name: Install English translation dependencies
+        run: python -m pip install -r site/requirements-en.txt
+      - name: Cache translation model and prose
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/share/argos-translate
+            ~/.local/cache/argos-translate
+            site/.translation-cache.json
+          key: argos-fr-en-v1-${{ runner.os }}-${{ hashFiles('site/requirements-en.txt', 'site/translate_en.py', 'OPENSOLARIS_ARCHITECTURE.md') }}
+          restore-keys: |
+            argos-fr-en-v1-${{ runner.os }}-
+      - name: Build English documentation
+        run: python -m mkdocs build --strict --config-file site/mkdocs.en.yml
+      - name: Combine language editions
+        run: |
+          mkdir -p site/build/en
+          cp -a site/build-en/. site/build/en/
+      - name: Validate bilingual Pages artifact
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          root = Path("site/build")
+          for prefix in ("", "en/"):
+              for page in ("index.html", "chapters/19-smp/index.html", "chapters/20-memory-map/index.html", "chapters/21-mais-si-gaspard/index.html"):
+                  path = root / (prefix + page)
+                  assert path.is_file(), f"Missing page: {path}"
+                  html = path.read_text(encoding="utf-8")
+                  assert "courchinoux.org" in html, f"Missing footer: {path}"
+                  assert "<html" in html, f"Invalid HTML: {path}"
+              assert (root / prefix / "search/search_index.json").is_file(), f"Missing search index: {prefix}"
+          print("French and English Pages artifacts validated.")
+          PY
+          touch site/build/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/build
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
